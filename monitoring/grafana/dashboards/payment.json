@@ -1,0 +1,100 @@
+{
+  "uid": "payment-reliability",
+  "title": "Payment reliability",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Reconciliation status",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "payment-prometheus"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "payment_transactions",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Quarantined receipts \u00b7 previous hour",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "payment-prometheus"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "payment_quarantined_last_hour",
+          "legendFormat": "Quarantined"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Kafka consumer heartbeat age \u00b7 seconds",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "payment-prometheus"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - payment_check_timestamp_seconds{check=\"consumer\"} > 0 and payment_check_timestamp_seconds{check=\"consumer\"} > 0",
+          "legendFormat": "Consumer"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "dbt last run \u00b7 passing = 1",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "payment-prometheus"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "payment_check_ok{check=\"dbt\"} and payment_check_timestamp_seconds{check=\"dbt\"} > 0",
+          "legendFormat": "dbt"
+        }
+      ]
+    }
+  ]
+}

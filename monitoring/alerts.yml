@@ -1,0 +1,45 @@
+groups:
+  - name: payment-reliability
+    rules:
+      - alert: ReconciliationExceptions
+        expr: payment_transactions{status="open"} > 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: Payment exceptions require review
+      - alert: IncompatibleEvents
+        expr: payment_quarantined_last_hour > 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: Events entered quarantine in the last hour
+      - alert: LedgerExporterUnavailable
+        expr: up{job="payment-ledger"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Prometheus cannot read ledger metrics
+      - alert: KafkaConsumerStale
+        expr: time() - payment_check_timestamp_seconds{check="consumer"} > 90
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Kafka consumer heartbeat is stale
+      - alert: DbtChecksFailed
+        expr: payment_check_ok{check="dbt"} == 0 and payment_check_timestamp_seconds{check="dbt"} > 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: The latest dbt build failed
+      - alert: DbtChecksStale
+        expr: time() - payment_check_timestamp_seconds{check="dbt"} > 900
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: dbt has missed its expected schedule

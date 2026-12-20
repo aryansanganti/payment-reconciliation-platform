@@ -1,0 +1,12 @@
+route:
+  receiver: engineering
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: engineering
+    webhook_configs:
+      - url: http://metrics:9107/alerts
+        send_resolved: true
