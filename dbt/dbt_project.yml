@@ -1,0 +1,7 @@
+name: payment_reliability
+version: "1.0.0"
+config-version: 2
+profile: payment_reliability
+models:
+  payment_reliability:
+    +materialized: view

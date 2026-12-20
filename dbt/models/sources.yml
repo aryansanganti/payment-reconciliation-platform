@@ -1,0 +1,13 @@
+version: 2
+sources:
+  - name: ledger
+    schema: public
+    tables:
+      - name: ledger_events
+        columns:
+          - name: event_id
+            data_tests: [not_null, unique]
+      - name: reconciliation
+        columns:
+          - name: transaction_id
+            data_tests: [not_null, unique]

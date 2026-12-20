@@ -1,0 +1,12 @@
+payment_reliability:
+  target: demo
+  outputs:
+    demo:
+      type: postgres
+      host: "{{ env_var('DBT_HOST', 'postgres') }}"
+      port: "{{ env_var('DBT_PORT', '5432') | int }}"
+      user: "{{ env_var('DBT_USER', 'payment') }}"
+      password: "{{ env_var('DBT_PASSWORD', 'payment') }}"
+      dbname: "{{ env_var('DBT_DATABASE', 'payment') }}"
+      schema: payment_analytics
+      threads: 2
