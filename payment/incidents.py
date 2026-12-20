@@ -47,12 +47,15 @@ def overview(status: str, search: str):
             clauses.append("status = %s")
             params.append(status)
         if search:
-            clauses.append("position(lower(%s) in lower(transaction_id)) > 0")
+            clauses.append("position(lower(%s) in lower(r.transaction_id)) > 0")
             params.append(search)
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         cur.execute(
-            """SELECT transaction_id, status, issues, currency, captured_minor, settled_minor, refunds, checked_at
-               FROM reconciliation""" + where + " ORDER BY checked_at DESC, transaction_id LIMIT %s",
+            """SELECT r.transaction_id, r.status, r.issues, r.currency, r.captured_minor,
+                      r.settled_minor, e.currency AS settled_currency
+               FROM reconciliation r LEFT JOIN ledger_events e
+                 ON e.kind = 'settlement' AND e.operation_id = r.transaction_id"""
+            + where + " ORDER BY r.checked_at DESC, r.transaction_id LIMIT %s",
             (*params, QUEUE_LIMIT + 1),
         )
         rows = cur.fetchall()

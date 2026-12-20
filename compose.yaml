@@ -74,6 +74,23 @@ services:
     command: ["consume"]
     restart: unless-stopped
 
+  dashboard:
+    image: payment-dashboard:local
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+      additional_contexts:
+        pipeline: service:init
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      <<: *pipeline-env
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+    ports:
+      - "127.0.0.1:8501:8501"
+
   minio:
     image: quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
     command: ["server", "/data", "--console-address", ":9001"]
