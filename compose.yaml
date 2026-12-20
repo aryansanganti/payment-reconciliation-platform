@@ -28,6 +28,7 @@ services:
     environment:
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
       KAFKA_NODE_ID: 1
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_LISTENERS: INTERNAL://:29092,CONTROLLER://:29093
@@ -128,29 +129,20 @@ services:
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
 
-  minio:
-    image: quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
-    command: ["server", "/data", "--console-address", ":9001"]
+  object-store:
+    image: chrislusf/seaweedfs:4.58
+    command: ["mini", "-dir=/data", "-ip=object-store"]
     environment:
-      MINIO_ROOT_USER: paymentlocal
-      MINIO_ROOT_PASSWORD: local-minio-password
+      AWS_ACCESS_KEY_ID: paymentlocal
+      AWS_SECRET_ACCESS_KEY: local-object-store-password
+      S3_BUCKET: payment-lake
     volumes:
-      - minio-data:/data
-
-  minio-init:
-    image: quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z
-    depends_on: [minio]
-    entrypoint: ["/bin/sh", "-ec"]
-    command:
-      - |
-        for attempt in $$(seq 1 30); do
-          if mc alias set local http://minio:9000 paymentlocal local-minio-password &&
-             mc mb --ignore-existing local/payment-lake; then
-            exit 0
-          fi
-          sleep 2
-        done
-        exit 1
+      - object-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   airflow:
     image: payment-orchestration:local
@@ -161,8 +153,8 @@ services:
     depends_on:
       init:
         condition: service_completed_successfully
-      minio-init:
-        condition: service_completed_successfully
+      object-store:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
@@ -175,14 +167,15 @@ services:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/state/airflow.db
       AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
       AWS_ACCESS_KEY_ID: paymentlocal
-      AWS_SECRET_ACCESS_KEY: local-minio-password
-      S3_ENDPOINT: http://minio:9000
+      AWS_SECRET_ACCESS_KEY: local-object-store-password
+      S3_ENDPOINT: http://object-store:8333
+      PYSPARK_SUBMIT_ARGS: "--driver-memory 768m pyspark-shell"
       DELTA_RECEIPTS_PATH: s3a://payment-lake/bronze/receipts
 
 volumes:
   prometheus-data:
   grafana-data:
-  minio-data:
+  object-data:
   airflow-data:
   postgres-data:
   kafka-data:

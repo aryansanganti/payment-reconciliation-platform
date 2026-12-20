@@ -7,7 +7,7 @@ WORKDIR /opt/airflow/payment
 COPY requirements.txt .
 RUN python -m venv /opt/airflow/jobs \
     && /opt/airflow/jobs/bin/pip install --no-cache-dir -r requirements.txt pyspark==3.5.5 dbt-postgres==1.9.1
-RUN mkdir -p /opt/airflow/spark-jars && cd /opt/airflow/spark-jars \
+RUN mkdir -p /opt/airflow/spark-jars /opt/airflow/state && cd /opt/airflow/spark-jars \
     && repo=https://repo.maven.apache.org/maven2 \
     && curl -fsSLO "$repo/io/delta/delta-spark_2.12/3.3.2/delta-spark_2.12-3.3.2.jar" \
     && curl -fsSLO "$repo/io/delta/delta-storage/3.3.2/delta-storage-3.3.2.jar" \
