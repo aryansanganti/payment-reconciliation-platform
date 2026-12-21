@@ -129,6 +129,17 @@ def review(transaction_id):
     ])
 
 
+    with st.expander("Reconciliation history"):
+        st.caption("Last 20 recorded changes.")
+        table("Reconciliation history", [
+            ("Checked · UTC", ""), ("Previous status", ""), ("Status", ""), ("Findings", "finding"),
+        ], [
+            [stamp(change["checked_at"]), STATUS.get(change["from_status"], "—"), STATUS[change["to_status"]],
+             escape(", ".join(ISSUES[issue] for issue in change["issues"]) or "—")]
+            for change in snapshot["history"]
+        ])
+
+
 def quality(quarantined, health):
     st.subheader("Pipeline checks")
     now = datetime.now(timezone.utc)

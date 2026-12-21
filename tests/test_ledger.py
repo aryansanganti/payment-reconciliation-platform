@@ -140,3 +140,19 @@ def test_archive_retries_reserve_the_same_range(database):
     assert reserve_batch(database, path, 10) == first
     query(database, "UPDATE archive_progress SET exported_through = pending_through, pending_through = NULL")
     assert reserve_batch(database, path, 10) == (first[0], 1, 2)
+
+
+
+def test_history_tracks_resolution_without_duplicate_transitions(database):
+    capture = sample_event("p-audit", "capture", 500)
+    settlement = sample_event("p-audit", "settlement", 500)
+    feed(database, [capture])
+    feed(database, [settlement], start=1)
+    feed(database, [settlement], start=2)
+    store.backfill_day(database, BASE.date())
+
+    assert query(database, """SELECT from_status, to_status, issues FROM reconciliation_history
+                              WHERE transaction_id = 'p-audit' ORDER BY change_id""") == [
+        (None, "open", ["missing_settlement"]),
+        ("open", "matched", []),
+    ]

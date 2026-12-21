@@ -77,7 +77,17 @@ def evidence(transaction_id: str):
             (transaction_id, EVIDENCE_LIMIT + 1),
         )
         rows = cur.fetchall()
-    return {"incident": dict(incident), "events": rows[:EVIDENCE_LIMIT], "truncated": len(rows) > EVIDENCE_LIMIT}
+        cur.execute(
+            """SELECT from_status, to_status, issues, checked_at
+               FROM reconciliation_history WHERE transaction_id = %s
+               ORDER BY change_id DESC LIMIT 20""",
+            (transaction_id,),
+        )
+        history = cur.fetchall()
+    return {
+        "incident": dict(incident), "events": rows[:EVIDENCE_LIMIT],
+        "truncated": len(rows) > EVIDENCE_LIMIT, "history": history,
+    }
 
 
 def factual_summary(snapshot: dict) -> dict:
