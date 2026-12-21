@@ -12,6 +12,7 @@ from time import monotonic
 
 from confluent_kafka import Consumer, KafkaException, Producer
 
+from payment.operational_log import record
 from payment.store import Receipt, connect, ingest, refresh_due
 
 LOG = logging.getLogger(__name__)
@@ -112,7 +113,7 @@ def publish(events: list[dict]):
         raise RuntimeError(f"Kafka delivery failed ({len(errors)} errors)")
 
 
-def consume():
+def consume(after_ledger_commit=None):
     stopping = False
 
     def stop(_signum, _frame):
@@ -144,6 +145,8 @@ def consume():
                     ))
                 if receipts:
                     dispositions = ingest(conn, receipts)
+                    if after_ledger_commit is not None:
+                        after_ledger_commit()
                     # Store only offsets whose data PostgreSQL has committed.
                     for message in messages:
                         consumer.store_offsets(message=message)
@@ -151,7 +154,10 @@ def consume():
                     for offset in offsets or ():
                         if offset.error:
                             raise KafkaException(offset.error)
-                    LOG.info("Committed %d receipts (%d replayed)", len(receipts), dispositions.count("replayed"))
+                    replayed = dispositions.count("replayed")
+                    if replayed:
+                        record("consumer", "offset_replay", receipts=replayed)
+                    LOG.info("Committed %d receipts (%d replayed)", len(receipts), replayed)
                 if monotonic() - last_check >= 10:
                     refresh_due(conn)
                     # Assignment confirms the consumer has joined the broker group.
