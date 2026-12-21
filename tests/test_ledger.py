@@ -126,3 +126,17 @@ def test_pairs_cannot_hide_mismatches_that_cancel_in_net_total(database):
     assert status(database, "p-4") == (
         "open", ["refund_currency_mismatch", "settlement_amount_mismatch"],
     )
+
+
+def test_archive_retries_reserve_the_same_range(database):
+    from payment.archive import reserve_batch
+
+    path = "s3a://test/bronze"
+    assert reserve_batch(database, path, 10)[1:] == (0, None)
+    feed(database, [sample_event("p-1", "capture", 100)])
+    first = reserve_batch(database, path, 10)
+    assert first[1:] == (0, 1)
+    feed(database, [sample_event("p-2", "capture", 200)], start=1)
+    assert reserve_batch(database, path, 10) == first
+    query(database, "UPDATE archive_progress SET exported_through = pending_through, pending_through = NULL")
+    assert reserve_batch(database, path, 10) == (first[0], 1, 2)

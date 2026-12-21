@@ -9,3 +9,5 @@ dbt/logs/
 *.egg-info/
 .terraform/
 *.tfstate*
+
+.terraform.lock.hcl
