@@ -156,3 +156,32 @@ def test_history_tracks_resolution_without_duplicate_transitions(database):
         (None, "open", ["missing_settlement"]),
         ("open", "matched", []),
     ]
+
+
+def test_source_outbox_recovers_rows_after_failed_publication(database):
+    from pathlib import Path
+
+    from payment.extractor import export_batch
+
+    query(database, Path("source/outbox.sql").read_text())
+    event = sample_event("live-payment", "capture", 500)
+    query(database, """INSERT INTO payment_outbox (event_id, transaction_id, feed, payload)
+                       VALUES (%s, %s, 'payments', %s::jsonb)""",
+          (event["event_id"], event["transaction_id"], json.dumps(event)))
+
+    class Publisher:
+        def send_many(self, records):
+            assert records[0][:2] == ("payments", "live-payment")
+            self.payload = json.loads(records[0][2])
+
+    class FailedPublisher:
+        def send_many(self, _records):
+            raise TimeoutError
+
+    with pytest.raises(TimeoutError):
+        export_batch(database, FailedPublisher())
+    assert query(database, "SELECT published_at FROM payment_outbox") == [(None,)]
+    publisher = Publisher()
+    assert export_batch(database, publisher) == 1
+    assert publisher.payload == event
+    assert export_batch(database, publisher) == 0

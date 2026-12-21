@@ -34,14 +34,19 @@ jobs:
 
   compose:
     runs-on: ubuntu-latest
+    env:
+      INGEST_PAYMENTS_TOKEN: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      INGEST_SETTLEMENTS_TOKEN: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config -q
       - run: docker compose up -d --build --wait worker
       - run: scripts/smoke.sh
-      - run: docker compose logs --tail 100
+      - run: docker compose --profile live --profile extract up -d --build --wait worker ingestion extractor
+      - run: scripts/live-smoke.sh
+      - run: docker compose --profile live --profile extract logs --tail 100
         if: failure()
-      - run: docker compose down
+      - run: docker compose --profile live --profile extract down
         if: always()
 
   terraform:
