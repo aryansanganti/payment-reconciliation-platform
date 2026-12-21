@@ -113,7 +113,7 @@ def publish(events: list[dict]):
         raise RuntimeError(f"Kafka delivery failed ({len(errors)} errors)")
 
 
-def consume(after_ledger_commit=None):
+def consume(after_ledger_commit=None, session_timeout_ms: int = 45_000):
     stopping = False
 
     def stop(_signum, _frame):
@@ -125,6 +125,7 @@ def consume(after_ledger_commit=None):
     consumer = Consumer({
         **broker_config(),
         "group.id": os.getenv("KAFKA_GROUP_ID", "ledger-v1"),
+        "session.timeout.ms": session_timeout_ms,
         "enable.auto.commit": False,
         "enable.auto.offset.store": False,
         "auto.offset.reset": "earliest",

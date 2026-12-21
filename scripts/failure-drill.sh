@@ -4,6 +4,7 @@ project="payment-failure-drill-$$"
 victim="$project-checkpoint"
 compose() { docker compose -p "$project" "$@"; }
 cleanup() {
+  if [[ $? -ne 0 ]]; then compose logs --tail 15 worker kafka >&2 || true; fi
   docker rm -f "$victim" >/dev/null 2>&1 || true
   compose down --volumes >/dev/null 2>&1 || true
 }
@@ -26,6 +27,7 @@ compose up -d --build --wait worker
 compose stop worker
 fixture out-of-order
 compose run -d --no-deps --name "$victim" --entrypoint python worker -m payment.chaos_fixture worker
+docker update --restart=no "$victim" >/dev/null
 assert_sql 'open|{missing_capture}' "select status,issues from reconciliation where transaction_id='CHAOS-ORDER'"
 for ((attempt=0; attempt<30; attempt++)); do
   if docker logs "$victim" 2>&1 | grep -q 'Ledger committed, Kafka offset pending'; then break; fi
@@ -34,6 +36,7 @@ done
 docker logs "$victim" 2>&1 | grep 'Ledger committed, Kafka offset pending'
 docker kill --signal KILL "$victim"
 test "$(docker inspect -f '{{.State.ExitCode}}' "$victim")" = 137
+docker rm "$victim" >/dev/null
 fixture record-kill
 
 compose start worker

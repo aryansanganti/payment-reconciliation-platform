@@ -45,7 +45,7 @@ def main():
     parser.add_argument("phase", choices=["out-of-order", "recover", "late-refund", "worker", "record-kill"])
     phase = parser.parse_args().phase
     if phase == "worker":
-        consume(after_ledger_commit=pause_at_checkpoint)
+        consume(after_ledger_commit=pause_at_checkpoint, session_timeout_ms=6000)
     elif phase == "record-kill":
         record("consumer", "fault_drill_kill", exit_code=137, checkpoint="after_ledger_before_offset")
     else:
