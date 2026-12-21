@@ -1,4 +1,4 @@
-FROM apache/spark:3.5.1 AS spark
+FROM apache/spark:3.5.3 AS spark
 
 FROM apache/airflow:2.10.5-python3.11
 USER root
@@ -16,6 +16,10 @@ RUN mkdir -p /opt/airflow/spark-jars /opt/airflow/state && cd /opt/airflow/spark
     && curl -fsSLO "$repo/org/apache/hadoop/hadoop-aws/3.3.4/hadoop-aws-3.3.4.jar" \
     && curl -fsSLO "$repo/com/amazonaws/aws-java-sdk-bundle/1.12.262/aws-java-sdk-bundle-1.12.262.jar" \
     && curl -fsSLO "$repo/org/postgresql/postgresql/42.7.7/postgresql-42.7.7.jar"
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends procps \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+USER airflow
 COPY --from=spark /opt/spark /opt/spark
 COPY --chown=airflow:root payment payment
 COPY --chown=airflow:root db db

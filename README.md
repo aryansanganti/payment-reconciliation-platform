@@ -27,9 +27,11 @@ For a quick Kafka and PostgreSQL run, use `docker compose up -d --build --wait w
 3. Publish the late refund settlement. `PAY-1024` moves to **Matched** and keeps its original capture and refund evidence.
 4. Open **Data quality** to see the schema quarantine. Alerts appear after their evaluation window.
 
-    docker compose exec worker python -m payment.cli demo late
-    docker compose exec worker python -m payment.cli backfill 2025-01-15
-    docker compose exec airflow /opt/airflow/jobs/bin/python -m payment.archive --inspect
+```sh
+docker compose exec worker python -m payment.cli demo late
+docker compose exec worker python -m payment.cli backfill 2025-01-15
+docker compose exec airflow /opt/airflow/jobs/bin/python -m payment.archive --inspect
+```
 
 Airflow runs every five minutes. Run the checks or export on demand with the same Python environment.
 
