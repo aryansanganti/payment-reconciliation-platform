@@ -50,9 +50,10 @@
     margin: .2rem 0 0;
     color: var(--ink);
     font: 650 1.65rem/1.1 var(--mono);
-    letter-spacing: -.045em;
+    letter-spacing: -.035em;
 }
 .summary-strip div:first-child dd { color: #8c2e45; }
+.finding-summary { max-width: 68ch; margin: 0; overflow-wrap: anywhere; }
 .keyline { margin: 0; color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
 .ledger-scroll {
     max-width: 100%;

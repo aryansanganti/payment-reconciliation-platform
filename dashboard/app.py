@@ -95,7 +95,8 @@ def review(transaction_id):
     incident = snapshot["incident"]
     key = (transaction_id, incident["checked_at"].isoformat())
     summary = factual_summary(snapshot)
-    st.text(summary["summary"])
+    st.html(f'<p class="finding-summary">{escape(summary["summary"])}</p>')
+    st.caption(f"Last checked {stamp(incident['checked_at'])} UTC.")
     if incident["next_check_at"]:
         st.caption(f"Next settlement check {stamp(incident['next_check_at'])} UTC.")
 
@@ -108,7 +109,7 @@ def review(transaction_id):
                 st.warning("AI summary unavailable. Ledger findings and receipts are shown below.")
         previous = st.session_state.get("generated_summary")
         if previous and previous[0] == key:
-            st.text(previous[1]["summary"])
+            st.html(f'<p class="finding-summary">{escape(previous[1]["summary"])}</p>')
             ids = ", ".join(str(ref) for ref in previous[1]["receipts"])
             st.caption(f"AI summary cites receipts {ids}.")
     if snapshot["truncated"]:
