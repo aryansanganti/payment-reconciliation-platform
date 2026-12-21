@@ -1,0 +1,42 @@
+{
+  "host": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "postgresql": 140020,
+  "simulated_transactions": 100000,
+  "duplicate_events": 100000,
+  "replayed_broker_positions": 100000,
+  "injected_discrepancies": 1000,
+  "changed_transactions": 50,
+  "trials": 5,
+  "transactions_recomputed": {
+    "full": 100000,
+    "incremental": 50
+  },
+  "duration_seconds": {
+    "full": [
+      1.95853,
+      1.405589,
+      1.233089,
+      1.300378,
+      1.202588
+    ],
+    "incremental": [
+      0.001799,
+      0.00163,
+      0.001358,
+      0.001218,
+      0.001442
+    ]
+  },
+  "median_seconds": {
+    "full": 1.300378,
+    "incremental": 0.001442
+  },
+  "incremental_improvement_percent": 99.89,
+  "duplicate_monetary_effects": 0,
+  "true_positives": 1000,
+  "false_positives": 0,
+  "false_negatives": 0,
+  "detection_rate_percent": 100.0,
+  "historical_seed_seconds": 4.726,
+  "duplicate_and_replay_seconds": 33.085
+}
