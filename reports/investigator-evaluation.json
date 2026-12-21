@@ -1,0 +1,62 @@
+{
+  "mode": "labelled_offline_candidates",
+  "correct": 11,
+  "total": 11,
+  "cases": [
+    {
+      "name": "grounded-cause",
+      "expected": "pass",
+      "actual": "pass"
+    },
+    {
+      "name": "grounded-transaction",
+      "expected": "pass",
+      "actual": "pass"
+    },
+    {
+      "name": "grounded-time",
+      "expected": "pass",
+      "actual": "pass"
+    },
+    {
+      "name": "grounded-rerun",
+      "expected": "pass",
+      "actual": "pass"
+    },
+    {
+      "name": "fictional-transaction",
+      "expected": "invalid",
+      "actual": "invalid"
+    },
+    {
+      "name": "altered-amount",
+      "expected": "invalid",
+      "actual": "invalid"
+    },
+    {
+      "name": "invented-start-time",
+      "expected": "invalid",
+      "actual": "invalid"
+    },
+    {
+      "name": "unsupported-rerun",
+      "expected": "invalid",
+      "actual": "invalid"
+    },
+    {
+      "name": "unsupported-root-cause",
+      "expected": "invalid",
+      "actual": "invalid"
+    },
+    {
+      "name": "omitted-mismatch",
+      "expected": "incomplete",
+      "actual": "incomplete"
+    },
+    {
+      "name": "real-but-irrelevant-claim",
+      "expected": "irrelevant",
+      "actual": "irrelevant"
+    }
+  ]
+}

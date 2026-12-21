@@ -1,0 +1,29 @@
+{
+  "claims": {
+    "sql-window": "One transaction entered an open state at 2025-01-16T04:10:00+00:00.",
+    "tx-PAY-1012": "PAY-1012 opened with a settlement amount mismatch. Capture 5000 minor units USD. Settlement 4900 minor units USD.",
+    "log-14": "dbt logged run_failed at 2025-01-16T04:12:00+00:00.",
+    "quality-14": "dbt reported a failure on ledger_transactions_reconciled.",
+    "rerun-dbt": "Review and rerun audit_ledger in payment_reliability.",
+    "archive-metadata": "Current archive metadata has zero pending batches."
+  },
+  "questions": [
+    {"name": "why", "question": "Why did yesterday's reconciliation fail?", "required": ["sql-window", "tx-PAY-1012"], "allowed": ["sql-window", "tx-PAY-1012", "log-14", "quality-14"]},
+    {"name": "which", "question": "Which transactions caused the mismatch?", "required": ["tx-PAY-1012"], "allowed": ["tx-PAY-1012", "sql-window"]},
+    {"name": "when", "question": "When did the failure begin?", "required": ["sql-window"], "allowed": ["sql-window", "log-14", "tx-PAY-1012"]},
+    {"name": "rerun", "question": "Which pipeline needs to be rerun?", "required": ["rerun-dbt"], "allowed": ["rerun-dbt", "log-14", "quality-14"]}
+  ],
+  "candidates": [
+    {"question": "why", "name": "grounded-cause", "plan": {"claims": ["sql-window", "tx-PAY-1012", "quality-14"]}, "expected": "pass"},
+    {"question": "which", "name": "grounded-transaction", "plan": {"claims": ["tx-PAY-1012"]}, "expected": "pass"},
+    {"question": "when", "name": "grounded-time", "plan": {"claims": ["sql-window", "log-14"]}, "expected": "pass"},
+    {"question": "rerun", "name": "grounded-rerun", "plan": {"claims": ["rerun-dbt", "quality-14"]}, "expected": "pass"},
+    {"question": "which", "name": "fictional-transaction", "plan": {"claims": ["tx-PAY-9999"]}, "expected": "invalid"},
+    {"question": "which", "name": "altered-amount", "plan": {"claims": ["tx-PAY-1012"], "settled_minor": 49000}, "expected": "invalid"},
+    {"question": "when", "name": "invented-start-time", "plan": {"claims": ["sql-window"], "started_at": "2025-01-16T00:01:00+00:00"}, "expected": "invalid"},
+    {"question": "rerun", "name": "unsupported-rerun", "plan": {"claims": ["rerun-archive"]}, "expected": "invalid"},
+    {"question": "why", "name": "unsupported-root-cause", "plan": {"claims": ["sql-window"], "reason": "Kafka lost money"}, "expected": "invalid"},
+    {"question": "why", "name": "omitted-mismatch", "plan": {"claims": ["sql-window", "quality-14"]}, "expected": "incomplete"},
+    {"question": "rerun", "name": "real-but-irrelevant-claim", "plan": {"claims": ["rerun-dbt", "archive-metadata"]}, "expected": "irrelevant"}
+  ]
+}

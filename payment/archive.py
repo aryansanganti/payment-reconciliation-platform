@@ -3,11 +3,14 @@
 import argparse
 import os
 from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from psycopg2 import Error as DatabaseError
 from psycopg2.extensions import parse_dsn
 
+from payment.operational_log import record
 from payment.store import connect
 
 SOURCE = """receipt_id, topic, partition_id, source_offset, raw_payload,
@@ -133,7 +136,16 @@ def main():
         finally:
             spark.stop()
     else:
-        archive(destination, args.limit)
+        started_at = datetime.now(timezone.utc).isoformat()
+        try:
+            archive(destination, args.limit)
+        except Exception as exc:
+            try:
+                record("archive", "run_failed", started_at=started_at, error_type=type(exc).__name__)
+            except DatabaseError:
+                pass  # Preserve the original archive failure if PostgreSQL is down.
+            raise
+        record("archive", "run_succeeded", started_at=started_at)
 
 
 if __name__ == "__main__":

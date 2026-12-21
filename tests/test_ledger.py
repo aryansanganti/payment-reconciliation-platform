@@ -185,3 +185,46 @@ def test_source_outbox_recovers_rows_after_failed_publication(database):
     assert export_batch(database, publisher) == 1
     assert publisher.payload == event
     assert export_batch(database, publisher) == 0
+
+
+def test_equal_net_total_hides_two_individual_mismatches(database):
+    records = [
+        sample_event("tx-net", "capture", 100),
+        sample_event("tx-net", "settlement", 90),
+        sample_event("tx-net", "refund", 20, operation="refund-net"),
+        sample_event("tx-net", "refund_settlement", 10, operation="refund-net"),
+    ]
+    capture, settlement, refund, refund_settlement = (row["amount_minor"] for row in records)
+    assert capture - refund == settlement - refund_settlement  # Net-only baseline misses both errors.
+    feed(database, records)
+    assert status(database, "tx-net") == ("open", ["refund_amount_mismatch", "settlement_amount_mismatch"])
+
+
+def test_investigator_queries_only_requested_day_and_reports_observed_amounts(database):
+    from datetime import timedelta
+    from unittest.mock import patch
+
+    from psycopg2.extras import Json
+
+    from payment.investigate import collect
+
+    day = BASE.date()
+    event_time = BASE + timedelta(minutes=1)
+    feed(database, [sample_event("tx-investigate", "capture", 5000),
+                    sample_event("tx-investigate", "settlement", 4900)])
+    query(database, "UPDATE reconciliation_history SET checked_at=%s", (event_time,))
+    query(database, "UPDATE receipts SET received_at=%s", (BASE,))
+    query(database, """INSERT INTO pipeline_events(pipeline,event_type,occurred_at,details)
+                     VALUES ('dbt','run_failed',%s,%s), ('archive','run_failed',%s,'{}')""",
+          (event_time, Json({"quality_report": {"passed": 1, "total": 2, "failed_checks": [
+              {"name": "test.bad_rows", "status": "fail"}]}}), BASE + timedelta(days=1)))
+
+    schema = query(database, "SELECT current_schema()")[0][0]
+    reader = psycopg2.connect(os.environ["TEST_DATABASE_URL"], options=f"-c search_path={schema},public")
+    with patch("payment.investigate.connect", return_value=reader):
+        claims = {claim.ref: claim.text for claim in collect(day)}
+    assert "5000 minor units USD" in claims["tx-tx-investigate"]
+    assert "4900 minor units USD" in claims["tx-tx-investigate"]
+    assert any("test.bad_rows" in text for text in claims.values())
+    assert "rerun-dbt" in claims and "rerun-archive" not in claims
+    assert event_time.isoformat() in claims["sql-window"]

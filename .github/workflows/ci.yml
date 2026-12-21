@@ -30,6 +30,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pytest -q
+      - run: python -m payment.investigator_eval
       - run: python -m compileall -q payment dashboard airflow/dags
 
   compose:
@@ -48,6 +49,12 @@ jobs:
         if: failure()
       - run: docker compose --profile live --profile extract down
         if: always()
+
+  failure-drill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/failure-drill.sh
 
   terraform:
     runs-on: ubuntu-latest
