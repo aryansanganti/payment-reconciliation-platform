@@ -40,7 +40,45 @@ Airflow runs every five minutes. Run the checks or export on demand with the sam
     docker compose exec airflow /opt/airflow/jobs/bin/python -m payment.quality
     docker compose exec airflow /opt/airflow/jobs/bin/python -m payment.archive
 
-Set `ALERT_WEBHOOK_URL` in `.env` to deliver Alertmanager JSON to a team receiver. With the default configuration, Docker logs show alert delivery. Set `GEMINI_API_KEY` to enable the dashboard’s **Generate Gemini summary** action. The action gives its tool only the selected transaction’s evidence and validates cited receipt IDs. Ledger summaries work offline.
+Set `ALERT_WEBHOOK_URL` in `.env` to deliver Alertmanager JSON to a team receiver. With the default configuration, Docker logs show alert delivery. Set `GEMINI_API_KEY` to enable the dashboard’s **Generate Gemini summary** action. The action gives its tool only the selected transaction’s evidence and validates cited receipt IDs. Set `GEMINI_MODEL` to override `gemini-3.8-flash`. Gemini receives derived evidence and receipt numbers. Ledger summaries work offline.
+
+## Connect live sources
+
+Run either feed adapter or both. Kafka and the ledger worker process events continuously.
+
+### HTTP event feeds
+
+Use the payments endpoint for captures and refunds. Use the settlements endpoint for initial and refund settlements. Each feed has its own bearer token.
+
+```sh
+export INGEST_PAYMENTS_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
+export INGEST_SETTLEMENTS_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
+docker compose --profile live up -d --build --wait worker ingestion
+
+curl --fail-with-body http://127.0.0.1:8089/v1/events/payments \
+  -H "Authorization: Bearer $INGEST_PAYMENTS_TOKEN" \
+  -H 'Content-Type: application/json' \
+  --data '{"schema_version":1,"event_id":"capture-live-1","transaction_id":"live-1","operation_id":"live-1","kind":"capture","amount_minor":5000,"currency":"USD","occurred_at":"2025-01-15T09:00:00Z"}'
+```
+
+A 202 response includes the Kafka partition and offset. The ledger processes records asynchronously. On 503, retry the same event ID. Authenticated malformed records are stored in quarantine. The API binds to localhost by default. Its schema is at [port 8089](http://localhost:8089/docs).
+
+### PostgreSQL transactional outbox
+
+```sh
+docker compose --profile extract up -d --build --wait worker extractor
+docker compose exec -T source-postgres psql -U payments_source -d payment_source <<'SQL'
+INSERT INTO payment_outbox (event_id, transaction_id, feed, payload)
+VALUES (
+    'settlement-live-1', 'live-1', 'settlements',
+    '{"schema_version":1,"event_id":"settlement-live-1","transaction_id":"live-1","operation_id":"live-1","kind":"settlement","amount_minor":5000,"currency":"USD","occurred_at":"2025-01-15T09:02:00Z"}'
+);
+SQL
+```
+
+Apply [the outbox schema](source/outbox.sql) to an upstream PostgreSQL database and set `SOURCE_DATABASE_URL` to point the extractor at it. Write each outbox row in the same transaction as its business change. The extractor wakes on commit notifications and polls as a fallback. It marks rows published after Kafka acknowledges the batch. An interrupted batch can replay using the original event IDs.
+
+Review `live-1` in the dashboard to see the match and its status history. Stop both adapters with `docker compose --profile live --profile extract down`.
 
 ## How the pipeline works
 
@@ -52,7 +90,7 @@ Set `ALERT_WEBHOOK_URL` in `.env` to deliver Alertmanager JSON to a team receive
 
 Amounts are integer minor units. The model supports one capture and one initial settlement per transaction, plus multiple refund operations. The default settlement grace period is one hour. Set `SETTLEMENT_GRACE_SECONDS` and backfill affected dates to apply a different grace rule to existing records.
 
-The demo runs a single broker, database, archive writer, and Spark node. Throughput and failover at production scale require separate validation. Keep PostgreSQL, Kafka, and archive volumes together when restoring the demo.
+The local stack runs a single Kafka broker, ledger database, archive writer, and Spark node. Throughput and failover at production scale require separate validation. Keep PostgreSQL, Kafka, and archive volumes together when restoring the demo.
 
 ## Verify
 
@@ -60,6 +98,6 @@ The demo runs a single broker, database, archive writer, and Spark node. Through
     TEST_DATABASE_URL=postgresql://user:password@localhost:5432/payment python -m pytest -q
     git log --reverse --oneline
 
-GitHub Actions runs pytest, Terraform validation, and the Compose smoke test on a fresh Kafka and PostgreSQL stack. The smoke test stops the consumer, publishes a late settlement, then starts the consumer and confirms recovery.
+GitHub Actions runs pytest, Terraform validation, and the Compose smoke test on a fresh Kafka and PostgreSQL stack. The smoke test stops the consumer, publishes a late settlement, then starts the consumer and confirms recovery. The live-source smoke test also verifies broker acknowledgments, outbox catch-up, and reconciliation history.
 
 The optional [Terraform configuration](infra/main.tf) provisions a private, versioned, encrypted AWS S3 bucket. Supply `aws_region` and `archive_bucket` when planning a deployment. Use its `delta_receipts_path` output with AWS credentials and leave `S3_ENDPOINT` unset for AWS. The local Compose setup requires no AWS account.
