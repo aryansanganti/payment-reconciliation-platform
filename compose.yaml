@@ -75,6 +75,36 @@ services:
     command: ["consume"]
     restart: unless-stopped
 
+  source-postgres:
+    profiles: ["extract"]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: payment_source
+      POSTGRES_USER: payments_source
+      POSTGRES_PASSWORD: local-source
+    volumes:
+      - source-data:/var/lib/postgresql/data
+      - ./source/outbox.sql:/docker-entrypoint-initdb.d/outbox.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "payments_source", "-d", "payment_source"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  extractor:
+    <<: *pipeline
+    profiles: ["extract"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SOURCE_DATABASE_URL: ${SOURCE_DATABASE_URL:-postgresql://payments_source:local-source@source-postgres:5432/payment_source}
+    depends_on:
+      source-postgres:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    entrypoint: ["python", "-m", "payment.extractor"]
+    restart: unless-stopped
+
   ingestion:
     profiles: ["live"]
     image: payment-ingestion:local
@@ -202,6 +232,7 @@ services:
       DELTA_RECEIPTS_PATH: s3a://payment-lake/bronze/receipts
 
 volumes:
+  source-data:
   prometheus-data:
   grafana-data:
   object-data:

@@ -4,7 +4,10 @@ import json
 import logging
 import os
 import signal
+from concurrent.futures import Future, wait
 from contextlib import closing
+from threading import Event as StopSignal
+from threading import Thread
 from time import monotonic
 
 from confluent_kafka import Consumer, KafkaException, Producer
@@ -35,6 +38,57 @@ def broker_source(message) -> str | None:
         if key == "source" and value in {b"payments", b"settlements"}:
             return value.decode("ascii")
     return None
+
+
+class KafkaPublisher:
+    def __init__(self):
+        self.producer = Producer({
+            **broker_config(),
+            "enable.idempotence": True,
+            "message.timeout.ms": 8000,
+            "queue.buffering.max.messages": 1000,
+        })
+        self.stopping = StopSignal()
+        self.thread = Thread(target=self._poll, daemon=True)
+        self.thread.start()
+
+    def _poll(self):
+        while not self.stopping.is_set():
+            self.producer.poll(0.2)
+
+    def ready(self):
+        topic = self.producer.list_topics(timeout=2).topics.get(TOPIC)
+        return topic is not None and topic.error is None
+
+    def send(self, source: str, key: str, body: bytes):
+        return self._enqueue(source, key, body).result(timeout=9)
+
+    def send_many(self, records: list[tuple[str, str, bytes]]):
+        deliveries = [self._enqueue(*record) for record in records]
+        _, pending = wait(deliveries, timeout=9)
+        if pending:
+            raise TimeoutError("Kafka delivery deadline exceeded")
+        for delivery in deliveries:
+            delivery.result()
+
+    def _enqueue(self, source: str, key: str, body: bytes) -> Future:
+        result = Future()
+
+        def delivered(error, message):
+            if error:
+                result.set_exception(KafkaException(error))
+            else:
+                result.set_result({"partition": message.partition(), "offset": message.offset()})
+
+        self.producer.produce(
+            TOPIC, key=key, value=body, headers={"source": source}, on_delivery=delivered,
+        )
+        return result
+
+    def close(self):
+        self.stopping.set()
+        self.thread.join()
+        self.producer.flush(9)
 
 
 def publish(events: list[dict]):
