@@ -16,9 +16,30 @@ TOPIC = os.getenv("KAFKA_TOPIC", "payment-events")
 BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
 
 
+def broker_config() -> dict:
+    settings = {"bootstrap.servers": BOOTSTRAP}
+    for variable, key in {
+        "KAFKA_SECURITY_PROTOCOL": "security.protocol",
+        "KAFKA_SASL_MECHANISM": "sasl.mechanism",
+        "KAFKA_SASL_USERNAME": "sasl.username",
+        "KAFKA_SASL_PASSWORD": "sasl.password",
+        "KAFKA_SSL_CA_LOCATION": "ssl.ca.location",
+    }.items():
+        if os.getenv(variable):
+            settings[key] = os.environ[variable]
+    return settings
+
+
+def broker_source(message) -> str | None:
+    for key, value in message.headers() or ():
+        if key == "source" and value in {b"payments", b"settlements"}:
+            return value.decode("ascii")
+    return None
+
+
 def publish(events: list[dict]):
     producer = Producer({
-        "bootstrap.servers": BOOTSTRAP,
+        **broker_config(),
         "enable.idempotence": True,
         "message.timeout.ms": 15000,
     })
@@ -47,7 +68,7 @@ def consume():
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     consumer = Consumer({
-        "bootstrap.servers": BOOTSTRAP,
+        **broker_config(),
         "group.id": os.getenv("KAFKA_GROUP_ID", "ledger-v1"),
         "enable.auto.commit": False,
         "enable.auto.offset.store": False,
@@ -65,7 +86,7 @@ def consume():
                     if message.error():
                         raise KafkaException(message.error())
                     receipts.append(Receipt(
-                        message.topic(), message.partition(), message.offset(), message.value(),
+                        message.topic(), message.partition(), message.offset(), message.value(), broker_source(message),
                     ))
                 if receipts:
                     dispositions = ingest(conn, receipts)

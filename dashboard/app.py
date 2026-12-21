@@ -115,13 +115,14 @@ def review(transaction_id):
         st.caption("Showing the first 100 canonical events.")
     table("Canonical receipts", [
         ("Receipt", "id"), ("Event", ""), ("Amount", "number"), ("Occurred · UTC", ""),
-        ("Kafka location", "id"),
+        ("Feed", ""), ("Kafka location", "id"),
     ], [
         [
             str(event["receipt_id"]),
             escape(f'{KINDS[event["kind"]]} · {event["operation_id"]}'),
             escape(amount(event["amount_minor"], event["currency"])),
             stamp(event["occurred_at"]),
+            escape(event["source_name"] or "—"),
             escape(f'{event["topic"]} / {event["partition_id"]} / {event["source_offset"]}'),
         ]
         for event in snapshot["events"]

@@ -71,7 +71,7 @@ def evidence(transaction_id: str):
             return None
         cur.execute(
             """SELECT e.event_id, e.operation_id, e.kind, e.amount_minor, e.currency, e.occurred_at,
-                      r.receipt_id, r.topic, r.partition_id, r.source_offset, r.received_at
+                      r.receipt_id, r.topic, r.partition_id, r.source_offset, r.received_at, r.source_name
                FROM ledger_events e JOIN receipts r USING (receipt_id)
                WHERE transaction_id = %s ORDER BY e.occurred_at, r.receipt_id LIMIT %s""",
             (transaction_id, EVIDENCE_LIMIT + 1),

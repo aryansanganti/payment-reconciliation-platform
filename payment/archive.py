@@ -11,7 +11,7 @@ from psycopg2.extensions import parse_dsn
 from payment.store import connect
 
 SOURCE = """receipt_id, topic, partition_id, source_offset, raw_payload,
-            received_at, event_id, disposition, reason"""
+            received_at, event_id, disposition, reason, source_name"""
 
 
 def reserve_batch(conn, destination: str, limit: int):
@@ -100,7 +100,7 @@ def archive(destination: str, limit: int) -> None:
         try:
             rows = source_rows(spark, conn, start, end)
             (rows.write.format("delta").mode("append")
-             .option("txnAppId", writer).option("txnVersion", end).save(destination))
+             .option("mergeSchema", "true").option("txnAppId", writer).option("txnVersion", end).save(destination))
             with conn, conn.cursor() as cur:
                 cur.execute(
                     """UPDATE archive_progress SET exported_through = pending_through, pending_through = NULL

@@ -18,6 +18,7 @@ class Receipt:
     partition: int
     offset: int
     payload: bytes | None
+    source: str | None = None
 
 
 def connect():
@@ -116,10 +117,10 @@ def _record(cur, receipt: Receipt, changed: set[str]) -> str:
 
     cur.execute(
         """
-        INSERT INTO receipts (topic, partition_id, source_offset, raw_payload, event_id, disposition, reason)
-        VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING receipt_id
+        INSERT INTO receipts (topic, partition_id, source_offset, raw_payload, event_id, disposition, reason, source_name)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING receipt_id
         """,
-        (*coordinates, receipt.payload, event.event_id if event else None, disposition, reason),
+        (*coordinates, receipt.payload, event.event_id if event else None, disposition, reason, receipt.source),
     )
     receipt_id = cur.fetchone()[0]
     if disposition == "accepted":
