@@ -14,7 +14,7 @@ Stop the stack when finished.
 Named volumes preserve Kafka offsets, the ledger, and the archive. The first startup downloads images and builds Spark dependencies.
 
 - [Streamlit](http://localhost:8501) for reconciliation and receipt evidence.
-- [Airflow](http://localhost:8080) for scheduled Delta exports and dbt checks. Standalone prints the admin credentials in `docker compose logs airflow`.
+- [Airflow](http://localhost:8088) for scheduled Delta exports and dbt checks. Standalone access details are in `docker compose logs airflow`. Set `AIRFLOW_PORT` in `.env` to change the host port.
 - [Grafana](http://localhost:3000/d/payment-reliability/payment-reliability) for pipeline metrics. Local credentials are `admin` / `admin`.
 - [Prometheus](http://localhost:9090/alerts) and [Alertmanager](http://localhost:9093) for alert status.
 
