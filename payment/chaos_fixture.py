@@ -1,8 +1,8 @@
 """Synthetic events and a checkpoint barrier used only by the Docker drill."""
 
 import argparse
-import signal
 from datetime import timedelta
+from threading import Event
 
 from payment.demo import BASE, sample_event
 from payment.kafka_io import consume, publish
@@ -37,7 +37,7 @@ def events(phase):
 
 def pause_at_checkpoint():
     print("Ledger committed, Kafka offset pending", flush=True)
-    signal.raise_signal(signal.SIGSTOP)
+    Event().wait()
 
 
 def main():

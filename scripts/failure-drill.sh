@@ -34,6 +34,8 @@ for ((attempt=0; attempt<30; attempt++)); do
   sleep 1
 done
 docker logs "$victim" 2>&1 | grep 'Ledger committed, Kafka offset pending'
+compose exec -T kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server kafka:29092 \
+  --describe --group ledger-v1 | awk '$2 == "payment-events" && $5 == 1 { seen=1; if ($4 != "-") exit 1 } END { if (!seen) exit 1 }'
 docker kill --signal KILL "$victim"
 test "$(docker inspect -f '{{.State.ExitCode}}' "$victim")" = 137
 docker rm "$victim" >/dev/null
