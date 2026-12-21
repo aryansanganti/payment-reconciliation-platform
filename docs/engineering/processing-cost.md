@@ -1,0 +1,5 @@
+# How I reduced processing costs
+
+A full rebuild reevaluates every transaction. The worker already knows which transaction IDs changed when it writes a canonical event. I reused that set in the reconciliation SQL and separately indexed deadline checks. The archive also reserves only the next receipt range and can skip starting Spark when that range is empty. [Ledger write path](../../payment/store.py) · [Archive](../../payment/archive.py)
+
+The benchmark gives the same late refund batch to two strategies. Both use the same SQL and initial dataset. The full rebuild reevaluates the entire ledger. Incremental processing reevaluates the 50 changed IDs. In five trials on local PostgreSQL 14 with 100,000 transactions, the median was 1.300378 seconds for the rebuild and 0.001442 seconds for the incremental update. Both matched all 1,000 discrepancy labels. This is a comparison of SQL recomputation time at that selectivity. It excludes Kafka, the initial historical load, and transaction commit latency. It gives no dollar-cost or service-throughput estimate. [Benchmark implementation](../../payment/benchmark.py) · [Raw timings](../../reports/benchmark.json)

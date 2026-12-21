@@ -1,0 +1,5 @@
+# Why I chose Kafka over batch ingestion
+
+Payments and settlements arrive from separate systems. Operators need to see a missing counterpart as soon as the settlement window expires. A nightly file job would make the mismatch visible after its next successful run. Kafka gives both feeds a durable stream that the ledger can consume as records arrive. Transaction keys group related events within a partition. Arrival order still matters to the reconciler because a settlement can reach Kafka before the capture. [Apache Kafka design](https://kafka.apache.org/39/design/design/)
+
+I kept the broker acknowledgement and PostgreSQL commit separate. In the failure drill, the database committed a settlement before the consumer acknowledged its Kafka offset. The replacement worker read that position again and preserved one ledger effect. The Compose stack uses a single broker, so this drill demonstrates consumer recovery. Delta export still runs as bounded batches because archive delivery can tolerate that schedule. [Failure drill](../../scripts/failure-drill.sh)

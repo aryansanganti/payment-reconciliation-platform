@@ -1,0 +1,5 @@
+# How I prevented duplicate financial calculations
+
+The ledger needs to distinguish three kinds of repeats. A replayed Kafka position identifies the same receipt by topic, partition, and offset. A repeated event can occupy a new position with the same envelope ID. An upstream sender can also retry the same financial operation with a new envelope ID. The store checks both the envelope and the business operation. A conflicting payload is quarantined for review. [Ledger write path](../../payment/store.py)
+
+Amounts are integers in currency minor units. A raw duplicate is kept as evidence and is excluded from the canonical ledger. The Docker drill checked the totals of each event kind after a worker kill and restart. The benchmark replayed another 100,000 duplicate deliveries and their broker positions and compared counts and sums by currency and event kind. Both checks found zero extra monetary effects. [Recovery evidence](../../reports/failure-drill.json) · [Benchmark results](../../reports/benchmark.json)

@@ -101,3 +101,33 @@ The local stack runs a single Kafka broker, ledger database, archive writer, and
 GitHub Actions runs pytest, Terraform validation, and the Compose smoke test on a fresh Kafka and PostgreSQL stack. The smoke test stops the consumer, publishes a late settlement, then starts the consumer and confirms recovery. The live-source smoke test also verifies broker acknowledgments, outbox catch-up, and reconciliation history.
 
 The optional [Terraform configuration](infra/main.tf) provisions a private, versioned, encrypted AWS S3 bucket. Supply `aws_region` and `archive_bucket` when planning a deployment. Use its `delta_receipts_path` output with AWS credentials and leave `S3_ENDPOINT` unset for AWS. The local Compose setup requires no AWS account.
+
+## Failure recovery, investigation, and benchmarks
+
+Run the failure drill against an isolated Compose project. It verifies the committed ledger state before a SIGKILL, broker offset replay, duplicate suppression, out-of-order delivery, a 24-hour refund event-time delay, and schema quarantine.
+
+    scripts/failure-drill.sh /tmp/payment-recovery.json
+
+Ask the investigator from the running dashboard container. It queries a read-only UTC snapshot and renders only verified facts. The default date is yesterday UTC. Set `GEMINI_API_KEY` for question-based selection or use `--offline` to print the evidence brief.
+
+    docker compose exec dashboard python -m payment.investigate "Which pipeline needs to be rerun?" --date "$(date -u +%F)" --offline
+    docker compose exec dashboard python -m payment.investigate "Which transactions caused the mismatch?"
+
+Run the labelled evaluation offline. Add `--live` to evaluate Gemini against the synthetic questions using your API key.
+
+    python -m payment.investigator_eval
+
+Point the benchmark at a local PostgreSQL instance with schema-creation privileges. It creates and drops its own schema. Large runs require space for the seeded ledger, intermediate data, and WAL.
+
+    BENCH_DATABASE_URL=postgresql://user:password@localhost:5432/payment python -m payment.benchmark --transactions 100000 --output /tmp/payment-benchmark.json
+
+[Measured benchmark results](reports/benchmark.json) · [Recovery evidence](reports/failure-drill.json) · [Offline investigator evaluation](reports/investigator-evaluation.json)
+
+### Engineering articles
+
+- [Why I chose Kafka over batch ingestion](docs/engineering/kafka-over-batch.md)
+- [How I prevented duplicate financial calculations](docs/engineering/duplicate-calculations.md)
+- [Why the net-total reconciliation algorithm failed](docs/engineering/net-total-failure.md)
+- [How I handled late-arriving data](docs/engineering/late-arrivals.md)
+- [How I reduced processing costs](docs/engineering/processing-cost.md)
+- [Where the incident assistant can give incorrect answers](docs/engineering/ai-error-analysis.md)

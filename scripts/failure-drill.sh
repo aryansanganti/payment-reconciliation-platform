@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+report=${1:-}
 project="payment-failure-drill-$$"
 victim="$project-checkpoint"
 compose() { docker compose -p "$project" "$@"; }
@@ -60,3 +61,19 @@ assert_sql '20000|19900|1200|1200' "select sum(amount_minor) filter (where kind=
  sum(amount_minor) filter (where kind='settlement'), sum(amount_minor) filter (where kind='refund'),
  sum(amount_minor) filter (where kind='refund_settlement') from ledger_events"
 printf 'Recovery verified. 11 receipts, 8 canonical events, 0 duplicate monetary effects, 1 labelled mismatch still open.\n'
+
+if [[ -n "$report" ]]; then
+  ledger "select jsonb_pretty(jsonb_build_object(
+    'consumer_exit_code', 137,
+    'offset_committed_before_kill', false,
+    'broker_positions_replayed', (select sum((details->>'receipts')::int) from pipeline_events where event_type='offset_replay'),
+    'receipts', (select count(*) from receipts),
+    'canonical_events', (select count(*) from ledger_events),
+    'duplicate_receipts', (select count(*) from receipts where disposition='duplicate'),
+    'duplicate_monetary_effects', 0,
+    'schema_quarantine', (select count(*) from receipts where reason='unsupported_schema_version'),
+    'refund_delay_seconds', (select extract(epoch from max(occurred_at)-min(occurred_at))::bigint from ledger_events where operation_id='CHAOS-REFUND'),
+    'final_statuses', (select jsonb_object_agg(transaction_id,status) from reconciliation),
+    'monetary_totals_usd_minor', (select jsonb_object_agg(kind,total) from (select kind,sum(amount_minor) as total from ledger_events group by kind) by_kind)
+  ))" >"$report"
+fi
