@@ -61,6 +61,13 @@ def collect(day: date) -> list[Claim]:
         )
         logs = cur.fetchall()
         cur.execute(
+            """SELECT reason, count(*) AS records, min(receipt_id) AS example_receipt
+               FROM receipts WHERE disposition='quarantined' AND received_at >= %s AND received_at < %s
+               GROUP BY reason ORDER BY records DESC, reason LIMIT 20""",
+            window,
+        )
+        quarantined = cur.fetchall()
+        cur.execute(
             """SELECT DISTINCT ON (pipeline) id, pipeline, event_type, occurred_at
                FROM pipeline_events WHERE pipeline IN ('dbt', 'archive')
                    AND event_type IN ('run_succeeded', 'run_failed') AND occurred_at >= %s
@@ -112,6 +119,13 @@ def collect(day: date) -> list[Claim]:
             if failed:
                 text += f" Reported unsuccessful or warning checks, up to 20: {failed}."
             claims.append(Claim(f"quality-{log['id']}", text))
+    for row in quarantined:
+        example = row["example_receipt"]
+        claims.append(Claim(
+            f"quarantine-{example}",
+            f"Quarantine recorded {row['records']} receipts with reason {row['reason']} "
+            f"in the UTC window (example receipt {example}).",
+        ))
     failed = [row for row in latest_runs if row["event_type"] == "run_failed"
               and start <= row["occurred_at"] < end]
     for row in failed:

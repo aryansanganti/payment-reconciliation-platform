@@ -212,6 +212,7 @@ def test_investigator_queries_only_requested_day_and_reports_observed_amounts(da
     event_time = BASE + timedelta(minutes=1)
     feed(database, [sample_event("tx-investigate", "capture", 5000),
                     sample_event("tx-investigate", "settlement", 4900)])
+    feed(database, [{**sample_event("tx-schema", "capture", 500), "schema_version": 9}], start=2)
     query(database, "UPDATE reconciliation_history SET checked_at=%s", (event_time,))
     query(database, "UPDATE receipts SET received_at=%s", (BASE,))
     query(database, """INSERT INTO pipeline_events(pipeline,event_type,occurred_at,details)
@@ -226,5 +227,6 @@ def test_investigator_queries_only_requested_day_and_reports_observed_amounts(da
     assert "5000 minor units USD" in claims["tx-tx-investigate"]
     assert "4900 minor units USD" in claims["tx-tx-investigate"]
     assert any("test.bad_rows" in text for text in claims.values())
+    assert any("unsupported_schema_version" in text for text in claims.values())
     assert "rerun-dbt" in claims and "rerun-archive" not in claims
     assert event_time.isoformat() in claims["sql-window"]

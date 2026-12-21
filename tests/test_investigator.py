@@ -26,3 +26,33 @@ def test_labelled_investigator_candidates(case):
 def test_malformed_plans_are_rejected(plan):
     with pytest.raises(ValueError):
         validate_selection(plan, CLAIMS)
+
+
+def test_gemini_receives_scoped_claims_and_returns_only_references(monkeypatch):
+    from unittest.mock import patch
+
+    import httpx
+    from google import genai
+    from google.genai import types
+
+    from payment.investigate import gemini_plan
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    captured = []
+
+    def respond(request):
+        captured.append(json.loads(request.content))
+        return httpx.Response(200, json={"candidates": [{
+            "content": {"role": "model", "parts": [{"text": '{"claims":["rerun-dbt"]}'}]},
+            "finishReason": "STOP",
+        }]})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+        sdk = genai.Client(api_key="test-key", http_options=types.HttpOptions(httpx_client=http))
+        with patch("google.genai.Client", return_value=sdk):
+            result = gemini_plan(QUESTIONS["rerun"]["question"], CLAIMS)
+    assert grade(QUESTIONS["rerun"], result, CLAIMS) == "pass"
+    content = json.loads(captured[0]["contents"][0]["parts"][0]["text"])
+    assert set(content) == {"question", "evidence"}
+    assert content["evidence"]["rerun-dbt"] == FIXTURE["claims"]["rerun-dbt"]
+    assert captured[0]["generationConfig"]["responseMimeType"] == "application/json"
