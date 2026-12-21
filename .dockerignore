@@ -7,3 +7,5 @@ dbt/target
 dbt/logs
 infra/.terraform
 *.tfstate*
+
+**/.DS_Store

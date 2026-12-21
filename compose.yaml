@@ -161,10 +161,11 @@ services:
       - airflow-data:/opt/airflow/state
     environment:
       <<: *pipeline-env
+      AIRFLOW_HOME: /opt/airflow/state
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
       AIRFLOW__CORE__EXECUTOR: SequentialExecutor
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/state/airflow.db
       AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
       AWS_ACCESS_KEY_ID: paymentlocal
       AWS_SECRET_ACCESS_KEY: local-object-store-password
