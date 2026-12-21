@@ -1,6 +1,43 @@
-# Payment Reconciliation
+# Payment Reconciliation Platform
+
+[![Pipeline CI](https://github.com/aryansanganti/payment-reconciliation-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/aryansanganti/payment-reconciliation-platform/actions/workflows/ci.yml)
 
 A local data engineering project that matches payment and settlement events, isolates invalid records, and exposes the receipts behind each exception.
+
+## Project at a glance
+
+- **1 million simulated transactions.** Detected all 1,000 labelled discrepancies with zero false positives.
+- **100,000 duplicate deliveries and replays.** Zero duplicate monetary effects. The separate SIGKILL drill verified recovery after PostgreSQL committed and before Kafka acknowledged the offset.
+- **22.905 s full rebuild vs 1.595 ms incremental SQL recompute.** Same dataset and SQL rules, with 50 changed transactions. [Benchmark methodology and raw measurements](docs/engineering/processing-cost.md)
+- **40 automated tests.** Includes the ledger, recovery logic, and evidence selection. [Failure drill report](reports/failure-drill.json) · [Investigator evaluation](reports/investigator-evaluation.json) · [Engineering articles](#engineering-articles)
+
+### 60-second walkthrough
+
+[Watch the recovery demo](docs/media/recovery-demo.mp4). Follow a missing refund settlement from an open exception through worker restart to a matched transaction with receipt evidence and status history.
+
+![Streamlit dashboard showing five open exceptions with findings and captured and settled amounts](docs/media/dashboard.png)
+
+### Architecture
+
+```mermaid
+flowchart LR
+    HTTP["Authenticated payment feeds"] --> Kafka["Kafka"]
+    Outbox["PostgreSQL source outbox"] --> Extractor["Outbox extractor"]
+    Extractor --> Kafka
+    Kafka --> Worker["Reconciliation worker"]
+    Worker --> Ledger["PostgreSQL ledger, receipts, quarantine"]
+    Worker -. "Commit offsets after ledger commit" .-> Kafka
+    Ledger --> Dashboard["Streamlit dashboard"]
+    Ledger --> Spark["PySpark archive"]
+    Spark --> Delta["Delta Lake on S3"]
+    Ledger --> DBT["dbt quality checks"]
+    Airflow["Airflow"] --> Spark
+    Airflow --> DBT
+    DBT --> Evidence["Read-only incident evidence"]
+    Ledger --> Evidence
+    Evidence --> Gemini["Gemini evidence selection"]
+    Gemini --> Investigator["Investigator CLI"]
+```
 
 ## Start and stop
 
