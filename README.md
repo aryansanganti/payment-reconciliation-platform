@@ -4,14 +4,14 @@ A local data engineering project that matches payment and settlement events, iso
 
 ## Start and stop
 
-    docker compose up -d --build --wait
+    docker compose up -d --wait
     docker compose exec worker python -m payment.cli demo initial
 
 Stop the stack when finished.
 
     docker compose down
 
-Named volumes preserve Kafka offsets, the ledger, and the archive. The first startup downloads images and builds Spark dependencies.
+Named volumes preserve Kafka offsets, the ledger, and the archive. The first startup downloads and builds missing images. Add `--build` after changing source.
 
 - [Streamlit](http://localhost:8501) for reconciliation and receipt evidence.
 - [Airflow](http://localhost:8088) for scheduled Delta exports and dbt checks. Standalone access details are in `docker compose logs airflow`. Set `AIRFLOW_PORT` in `.env` to change the host port.
@@ -26,6 +26,8 @@ For a quick Kafka and PostgreSQL run, use `docker compose up -d --build --wait w
 2. Open **Transaction queue**. Review `PAY-1012` for a settlement amount mismatch and `PAY-1024` for a missing refund settlement.
 3. Publish the late refund settlement. `PAY-1024` moves to **Matched** and keeps its original capture and refund evidence.
 4. Open **Data quality** to see the schema quarantine. Alerts appear after their evaluation window.
+
+Republishing the seed creates new Kafka receipts while preserving the canonical ledger.
 
 ```sh
 docker compose exec worker python -m payment.cli demo late
