@@ -7,9 +7,8 @@ from pathlib import Path
 
 import psycopg2
 import streamlit as st
-from openai import OpenAIError
 
-from payment.incidents import ISSUES, QUEUE_LIMIT, ai_summary, evidence, factual_summary, overview
+from payment.incidents import ISSUES, QUEUE_LIMIT, GeminiSummaryError, ai_summary, evidence, factual_summary, overview
 
 STATUS = {"open": "Open", "pending": "Pending", "matched": "Matched"}
 KINDS = {
@@ -100,18 +99,18 @@ def review(transaction_id):
     if incident["next_check_at"]:
         st.caption(f"Next settlement check {stamp(incident['next_check_at'])} UTC.")
 
-    if os.getenv("OPENAI_API_KEY"):
-        if st.button("Generate AI summary"):
+    if os.getenv("GEMINI_API_KEY"):
+        if st.button("Generate Gemini summary"):
             try:
                 with st.spinner("Reviewing receipt evidence…"):
                     st.session_state["generated_summary"] = (key, ai_summary(snapshot))
-            except (OpenAIError, ValueError, TypeError):
-                st.warning("AI summary unavailable. Ledger findings and receipts are shown below.")
+            except GeminiSummaryError:
+                st.warning("Gemini summary unavailable. Ledger findings and receipts are shown below.")
         previous = st.session_state.get("generated_summary")
         if previous and previous[0] == key:
             st.html(f'<p class="finding-summary">{escape(previous[1]["summary"])}</p>')
             ids = ", ".join(str(ref) for ref in previous[1]["receipts"])
-            st.caption(f"AI summary cites receipts {ids}.")
+            st.caption(f"Gemini summary cites receipts {ids}.")
     if snapshot["truncated"]:
         st.caption("Showing the first 100 canonical events.")
     table("Canonical receipts", [

@@ -1,5 +1,5 @@
 FROM pipeline
-COPY requirements-dashboard.txt .
+COPY requirements-dashboard.txt requirements-ai.txt ./
 RUN pip install --no-cache-dir -r requirements-dashboard.txt
 COPY dashboard dashboard
 COPY .streamlit .streamlit

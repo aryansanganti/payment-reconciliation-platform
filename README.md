@@ -40,7 +40,7 @@ Airflow runs every five minutes. Run the checks or export on demand with the sam
     docker compose exec airflow /opt/airflow/jobs/bin/python -m payment.quality
     docker compose exec airflow /opt/airflow/jobs/bin/python -m payment.archive
 
-Set `ALERT_WEBHOOK_URL` in `.env` to deliver Alertmanager JSON to a team receiver. With the default configuration, Docker logs show alert delivery. Set `OPENAI_API_KEY` to enable the dashboard’s **Generate AI summary** action. The action gives its tool only the selected transaction’s evidence and validates cited receipt IDs. Ledger summaries work offline.
+Set `ALERT_WEBHOOK_URL` in `.env` to deliver Alertmanager JSON to a team receiver. With the default configuration, Docker logs show alert delivery. Set `GEMINI_API_KEY` to enable the dashboard’s **Generate Gemini summary** action. The action gives its tool only the selected transaction’s evidence and validates cited receipt IDs. Ledger summaries work offline.
 
 ## How the pipeline works
 

@@ -87,8 +87,8 @@ services:
         condition: service_completed_successfully
     environment:
       <<: *pipeline-env
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
     ports:
       - "127.0.0.1:8501:8501"
 

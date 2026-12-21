@@ -93,49 +93,90 @@ def factual_summary(snapshot: dict) -> dict:
     return {"summary": text, "receipts": [row["receipt_id"] for row in snapshot["events"]], "source": "Ledger rules"}
 
 
-def ai_summary(snapshot: dict) -> dict:
-    from openai import OpenAI
+class GeminiSummaryError(ValueError):
+    """Gemini returned unavailable or unsupported incident evidence."""
 
-    client = OpenAI(timeout=15, max_retries=0)
-    model = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
-    selected = snapshot["incident"]["transaction_id"]
-    tool = {
-        "type": "function",
-        "name": "get_incident_evidence",
-        "description": "Return the evidence snapshot for the selected transaction.",
-        "strict": True,
-        "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+
+def ai_summary(snapshot: dict) -> dict:
+    from google import genai
+    from google.genai import errors, types
+    from httpx import HTTPError
+
+    model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+    name = "get_incident_evidence"
+    prompt = types.Content(role="user", parts=[
+        types.Part(text="Summarize the selected payment reconciliation incident from its evidence."),
+    ])
+    tool = types.Tool(function_declarations=[types.FunctionDeclaration(
+        name=name, description="Return the selected incident's ledger evidence.",
+    )])
+    schema = {
+        "type": "object",
+        "properties": {"summary": {"type": "string"},
+                       "receipts": {"type": "array", "items": {"type": "integer"}}},
+        "required": ["summary", "receipts"],
     }
-    messages = [{"role": "user", "content": f"Summarize the reconciliation incident for {selected}."}]
-    first = client.responses.create(
-        model=model, input=messages, tools=[tool],
-        tool_choice={"type": "function", "name": tool["name"]},
-        parallel_tool_calls=False, store=False,
-    )
-    calls = [item for item in first.output if item.type == "function_call" and item.name == tool["name"]]
-    if len(calls) != 1 or json.loads(calls[0].arguments) != {}:
-        raise ValueError("Expected one incident evidence tool call")
+    try:
+        with genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=types.HttpOptions(
+            timeout=15_000, retry_options=types.HttpRetryOptions(attempts=1),
+        )) as client:
+            first = client.models.generate_content(
+                model=model, contents=[prompt],
+                config=types.GenerateContentConfig(
+                    tools=[tool],
+                    tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(
+                        mode="ANY", allowed_function_names=[name],
+                    )),
+                    automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                ),
+            )
+            calls = first.function_calls or []
+            if len(calls) != 1 or calls[0].name != name or calls[0].args:
+                raise GeminiSummaryError("Expected one scoped evidence function call")
+            candidate = first.candidates[0].content
+            result_part = types.Part(function_response=types.FunctionResponse(
+                name=name, id=calls[0].id, response=_gemini_evidence(snapshot),
+            ))
+            summary = client.models.generate_content(
+                model=model, contents=[prompt, candidate, types.Content(role="tool", parts=[result_part])],
+                config=types.GenerateContentConfig(
+                    system_instruction=(
+                        "Use only the tool evidence. Explain observed discrepancies concisely. "
+                        "Distinguish observed amounts from absent records. Do not infer root causes. "
+                        "Cite supplied receipt IDs. State when evidence is truncated."
+                    ),
+                    tools=[tool],
+                    tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="NONE")),
+                    response_mime_type="application/json", response_json_schema=schema,
+                ),
+            )
+            result = json.loads(summary.text or "")
+    except (errors.APIError, HTTPError, OSError, KeyError, TypeError, IndexError, json.JSONDecodeError) as exc:
+        raise GeminiSummaryError("Gemini could not summarize the incident") from exc
+
     allowed = {row["receipt_id"] for row in snapshot["events"]}
-    narrative = client.responses.create(
-        model=model, store=False,
-        instructions=(
-            "Use only the tool evidence. Explain each observed discrepancy concisely. "
-            "Distinguish observed amounts from absent records. Do not infer root causes. "
-            "Cite receipt IDs present in the evidence. State when evidence is truncated."
-        ),
-        input=[*messages, *first.output, {
-            "type": "function_call_output", "call_id": calls[0].call_id,
-            "output": json.dumps(snapshot, default=str),
-        }],
-        text={"format": {
-            "type": "json_schema", "name": "incident_summary", "strict": True,
-            "schema": {"type": "object", "additionalProperties": False,
-                       "properties": {"summary": {"type": "string"},
-                                      "receipts": {"type": "array", "items": {"type": "integer"}}},
-                       "required": ["summary", "receipts"]},
-        }},
-    )
-    result = json.loads(narrative.output_text)
-    if not result["summary"].strip() or not result["receipts"] or not set(result["receipts"]) <= allowed:
-        raise ValueError("Summary lacked valid receipt references")
-    return {**result, "source": "AI summary"}
+    refs = result.get("receipts") if isinstance(result, dict) else None
+    text = result.get("summary") if isinstance(result, dict) else None
+    if (not isinstance(text, str) or not text.strip() or not isinstance(refs, list) or not refs
+            or any(type(ref) is not int or ref not in allowed for ref in refs)):
+        raise GeminiSummaryError("Summary lacked valid receipt references")
+    return {"summary": text.strip(), "receipts": list(dict.fromkeys(refs)), "source": "Gemini"}
+
+
+def _gemini_evidence(snapshot: dict) -> dict:
+    incident = snapshot["incident"]
+    operations = {}
+    events = []
+    for row in snapshot["events"]:
+        operation = (row["kind"].startswith("refund"), row["operation_id"])
+        number = operations.setdefault(operation, len(operations) + 1)
+        events.append({
+            "operation": number, "kind": row["kind"], "receipt_id": row["receipt_id"],
+            "amount_minor": row["amount_minor"], "currency": row["currency"],
+            "occurred_at": row["occurred_at"].isoformat(),
+        })
+    return {
+        "status": incident["status"], "issues": incident["issues"],
+        "checked_at": incident["checked_at"].isoformat(), "events": events,
+        "truncated": snapshot["truncated"],
+    }
