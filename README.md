@@ -121,7 +121,9 @@ Point the benchmark at a local PostgreSQL instance with schema-creation privileg
 
     BENCH_DATABASE_URL=postgresql://user:password@localhost:5432/payment python -m payment.benchmark --transactions 100000 --output /tmp/payment-benchmark.json
 
-[Measured benchmark results](reports/benchmark.json) · [Recovery evidence](reports/failure-drill.json) · [Offline investigator evaluation](reports/investigator-evaluation.json)
+The published runs cover 100,000 and 1 million historical transactions. To exercise the 10-million target on an instance with enough storage, pass `--transactions 10000000 --duplicate-events 100000 --discrepancies 1000`. The 10-million run has no published measurement.
+
+[Benchmark comparison](docs/engineering/processing-cost.md) · [1-million raw timings](reports/benchmark-million.json) · [Recovery evidence](reports/failure-drill.json) · [Offline investigator evaluation](reports/investigator-evaluation.json)
 
 ### Engineering articles
 
