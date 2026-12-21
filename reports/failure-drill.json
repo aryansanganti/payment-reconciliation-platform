@@ -1,22 +1,24 @@
 {
-    "receipts": 11,
+    "receipts": 15,
     "final_statuses": {
         "CHAOS-LATE": "matched",
         "CHAOS-ORDER": "matched",
-        "CHAOS-MISMATCH": "open"
+        "CHAOS-MISMATCH": "open",
+        "CHAOS-LATE-EVENT": "matched"
     },
-    "canonical_events": 8,
+    "canonical_events": 12,
     "schema_quarantine": 1,
     "consumer_exit_code": 137,
     "duplicate_receipts": 2,
-    "refund_delay_seconds": 86400,
     "broker_positions_replayed": 1,
     "monetary_totals_usd_minor": {
-        "refund": 1200,
-        "capture": 20000,
-        "settlement": 19900,
-        "refund_settlement": 1200
+        "refund": 1500,
+        "capture": 26000,
+        "settlement": 25900,
+        "refund_settlement": 1500
     },
     "duplicate_monetary_effects": 0,
-    "offset_committed_before_kill": false
+    "late_refund_delivery_seconds": 86401,
+    "offset_committed_before_kill": false,
+    "refund_settlement_event_time_gap_seconds": 86400
 }

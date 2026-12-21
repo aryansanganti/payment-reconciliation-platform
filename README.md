@@ -104,7 +104,7 @@ The optional [Terraform configuration](infra/main.tf) provisions a private, vers
 
 ## Failure recovery, investigation, and benchmarks
 
-Run the failure drill against an isolated Compose project. It verifies the committed ledger state before a SIGKILL, broker offset replay, duplicate suppression, out-of-order delivery, a 24-hour refund event-time delay, and schema quarantine.
+Run the failure drill against an isolated Compose project. It verifies the committed ledger state before a SIGKILL, broker offset replay, duplicate suppression, out-of-order delivery, a refund delivered 24 hours after its event timestamp, a separate delayed refund settlement, and schema quarantine.
 
     scripts/failure-drill.sh /tmp/payment-recovery.json
 

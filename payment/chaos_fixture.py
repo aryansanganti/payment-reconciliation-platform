@@ -1,7 +1,7 @@
 """Synthetic events and a checkpoint barrier used only by the Docker drill."""
 
 import argparse
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from threading import Event
 
 from payment.demo import BASE, sample_event
@@ -10,11 +10,13 @@ from payment.operational_log import record
 
 ORDER = "CHAOS-ORDER"
 LATE = "CHAOS-LATE"
+LATE_EVENT = "CHAOS-LATE-EVENT"
 MISMATCH = "CHAOS-MISMATCH"
 
 
 def events(phase):
     capture = sample_event(MISMATCH, "capture", 5000)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
     return {
         "out-of-order": [sample_event(ORDER, "settlement", 7000)],
         "recover": [
@@ -22,6 +24,10 @@ def events(phase):
             sample_event(LATE, "capture", 8000),
             sample_event(LATE, "settlement", 8000),
             sample_event(LATE, "refund", 1200, operation="CHAOS-REFUND"),
+            sample_event(LATE_EVENT, "capture", 6000),
+            sample_event(LATE_EVENT, "settlement", 6000),
+            sample_event(LATE_EVENT, "refund_settlement", 300, operation="CHAOS-DELAYED-EVENT",
+                         at=now - timedelta(hours=23)),
             capture,
             capture,
             {**capture, "event_id": "CHAOS-CAPTURE-RETRY"},
@@ -31,6 +37,8 @@ def events(phase):
         "late-refund": [
             sample_event(LATE, "refund_settlement", 1200, operation="CHAOS-REFUND",
                          at=BASE + timedelta(hours=24)),
+            sample_event(LATE_EVENT, "refund", 300, operation="CHAOS-DELAYED-EVENT",
+                         at=now - timedelta(hours=24)),
         ],
     }[phase]
 

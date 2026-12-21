@@ -48,19 +48,24 @@ assert_sql 1 'select count(*) from receipts'
 fixture recover
 assert_sql 'matched|{}' "select status,issues from reconciliation where transaction_id='CHAOS-ORDER'"
 assert_sql 'open|{missing_refund_settlement}' "select status,issues from reconciliation where transaction_id='CHAOS-LATE'"
+assert_sql 'open|{orphan_refund_settlement}' "select status,issues from reconciliation where transaction_id='CHAOS-LATE-EVENT'"
 assert_sql 'open|{settlement_amount_mismatch}' "select status,issues from reconciliation where transaction_id='CHAOS-MISMATCH'"
 assert_sql 2 "select count(*) from receipts where disposition='duplicate'"
 assert_sql 1 "select count(*) from receipts where reason='unsupported_schema_version'"
 
 fixture late-refund
 assert_sql 'matched|{}' "select status,issues from reconciliation where transaction_id='CHAOS-LATE'"
+assert_sql 'matched|{}' "select status,issues from reconciliation where transaction_id='CHAOS-LATE-EVENT'"
+assert_sql 1 "select count(*) from ledger_events e join receipts r using (receipt_id)
+ where e.kind='refund' and e.transaction_id='CHAOS-LATE-EVENT'
+ and extract(epoch from r.received_at-e.occurred_at) between 86400 and 86460"
 assert_sql 86400 "select extract(epoch from max(occurred_at)-min(occurred_at))::bigint from ledger_events where operation_id='CHAOS-REFUND'"
-assert_sql 11 'select count(*) from receipts'
-assert_sql 8 'select count(*) from ledger_events'
-assert_sql '20000|19900|1200|1200' "select sum(amount_minor) filter (where kind='capture'),
+assert_sql 15 'select count(*) from receipts'
+assert_sql 12 'select count(*) from ledger_events'
+assert_sql '26000|25900|1500|1500' "select sum(amount_minor) filter (where kind='capture'),
  sum(amount_minor) filter (where kind='settlement'), sum(amount_minor) filter (where kind='refund'),
  sum(amount_minor) filter (where kind='refund_settlement') from ledger_events"
-printf 'Recovery verified. 11 receipts, 8 canonical events, 0 duplicate monetary effects, 1 labelled mismatch still open.\n'
+printf 'Recovery verified. 15 receipts, 12 canonical events, 0 duplicate monetary effects, 1 labelled mismatch still open.\n'
 
 if [[ -n "$report" ]]; then
   ledger "select jsonb_pretty(jsonb_build_object(
@@ -72,7 +77,9 @@ if [[ -n "$report" ]]; then
     'duplicate_receipts', (select count(*) from receipts where disposition='duplicate'),
     'duplicate_monetary_effects', 0,
     'schema_quarantine', (select count(*) from receipts where reason='unsupported_schema_version'),
-    'refund_delay_seconds', (select extract(epoch from max(occurred_at)-min(occurred_at))::bigint from ledger_events where operation_id='CHAOS-REFUND'),
+    'late_refund_delivery_seconds', (select floor(extract(epoch from r.received_at-e.occurred_at))::bigint
+      from ledger_events e join receipts r using (receipt_id) where e.kind='refund' and e.transaction_id='CHAOS-LATE-EVENT'),
+    'refund_settlement_event_time_gap_seconds', (select extract(epoch from max(occurred_at)-min(occurred_at))::bigint from ledger_events where operation_id='CHAOS-REFUND'),
     'final_statuses', (select jsonb_object_agg(transaction_id,status) from reconciliation),
     'monetary_totals_usd_minor', (select jsonb_object_agg(kind,total) from (select kind,sum(amount_minor) as total from ledger_events group by kind) by_kind)
   ))" >"$report"
